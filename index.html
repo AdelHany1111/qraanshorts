@@ -32,11 +32,13 @@ summary{font-weight:700;color:var(--gold);padding:4px 0}
 #stop{position:fixed;left:14px;right:14px;bottom:8px;width:auto;z-index:5;background:#a3362c}
 dialog{width:min(520px,94vw);max-height:92vh;overflow:auto;border:1px solid var(--gold);border-radius:18px;background:var(--card);color:var(--ink);padding:16px}
 dialog::backdrop{background:#000b}
-#cfg{width:100vw;height:100%;max-width:none;max-height:none;border:0;border-radius:0;margin:0;background:var(--bg)}
+.card{border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;background:var(--card)}
+.card input[type=checkbox]{width:auto;margin-inline-end:8px}
+#cfg,.page{width:100vw;height:100%;max-width:none;max-height:none;border:0;border-radius:0;margin:0;background:var(--bg)}
 </style>
 </head>
 <body>
-<h1>استوديو التلاوة</h1>
+<h1>استوديو التلاوة <small>V1.1</small></h1>
 <canvas id="c"></canvas>
 <p id="msg" role="status">ضيف صورة وصوت.</p>
 <div class="two"><button id="prev">معاينة</button><button id="rec">تصدير الفيديو</button></div>
@@ -45,9 +47,8 @@ dialog::backdrop{background:#000b}
 <h2>رفع على يوتيوب</h2>
 <label>العنوان<input id="yttitle" maxlength="100"></label>
 <label>الوصف<textarea id="ytdesc" rows="3"></textarea></label>
-<div class="two"><label>الخصوصية<select id="ytpriv"><option value="private">خاص</option><option value="unlisted">غير مدرج</option><option value="public">عام</option></select></label>
-<label>مخصص للأطفال؟<select id="ytkids"><option value="0">لا</option><option value="1">نعم</option></select></label></div>
 <button id="ytup">ارفع على قناتي</button><p id="ytmsg" role="status"></p><a id="ytlink" target="_blank" hidden>افتح الفيديو</a></section>
+<div class="two"><button id="openyt">▶ إدارة يوتيوب</button><button id="opentxt">📄 قائمة من ملف</button></div>
 <fieldset id="form">
 <section><h2>مكتبة الصور</h2><div id="lib"></div>
 <label>إضافة صور<input type="file" id="img" accept="image/*" multiple></label></section>
@@ -108,12 +109,31 @@ dialog::backdrop{background:#000b}
 <dialog id="timing"><h2>توقيت ظهور الآيات</h2><p id="tclock">0:00.00</p>
 <div class="two"><button id="tplay">تشغيل</button><button id="tmark">الآية ظهرت الآن</button></div><div id="trows"></div>
 <div class="two"><button id="tsave">حفظ</button><button id="tclear">مسح التوقيت</button></div><button id="tclose">إغلاق</button></dialog>
+<dialog id="ytc" class="page"><button data-close>رجوع</button>
+<section><h2>الربط</h2><label>OAuth Client ID<input id="ytid" dir="ltr"></label><button id="ytin">دخول وعرض القناة</button><p id="ytinfo" role="status"></p></section>
+<section><h2>الإعدادات الافتراضية للرفع</h2>
+<label>الخصوصية<select id="ytpriv"><option value="private">خاص</option><option value="unlisted">غير مدرج</option><option value="public">عام</option></select></label>
+<label>مخصص للأطفال؟<select id="ytkids"><option value="0">لا</option><option value="1">نعم</option></select></label>
+<label>التصنيف<select id="ytcat"><option value="22">أشخاص ومدونات</option><option value="27">تعليم</option><option value="10">موسيقى</option><option value="24">ترفيه</option></select></label>
+<label>الوسوم (بفاصلة)<input id="yttags"></label><label>تذييل الوصف<textarea id="ytfoot" rows="2">#قرآن #Shorts</textarea></label>
+<label>قائمة التشغيل<select id="ytpl"><option value="">بدون</option></select></label>
+<label>قائمة جديدة<input id="plname"></label><button id="plmake">أنشئ القائمة</button></section>
+<section><h2>فيديوهات القناة</h2><button id="ytload">اعرض آخر 25 فيديو</button><div id="ytvids"></div></section></dialog>
+<dialog id="txtc" class="page"><button data-close>رجوع</button>
+<section><h2>قائمة من ملف TXT</h2><p>كل 3 أرقام: السورة، آية البداية، آية النهاية. القارئ ونوع التلاوة من الشاشة الرئيسية.</p>
+<input type="file" id="txtfile" accept=".txt,text/plain">
+<label>المقاطع اللي دقيقة أو أكتر<select id="txtskip"><option value="1">تجاهلها</option><option value="0">اعملها</option></select></label></section>
+<section><h2>الجدولة</h2><label>تاريخ البداية<input type="date" id="startdate"></label>
+<label>مواعيد النشر اليومية (بفاصلة، نظام 24 ساعة)<input id="slots" dir="ltr" value="18:00" placeholder="09:00, 21:00"></label></section>
+<div class="two"><button id="selall">تحديد الكل</button><button id="txtclear">مسح القائمة</button></div>
+<button id="upsched">جدولة المحدد</button><button id="upnow">رفع المحدد الآن</button><p id="txtmsg" role="status"></p><div id="cards"></div></dialog>
+<dialog id="relog"><h2>انتهت جلسة Google</h2><p>سجّل دخول تاني عشان الرفع يكمل.</p><button id="relogbtn">تسجيل الدخول</button><button id="relogno">إلغاء</button></dialog>
 <dialog id="nosync"><h2>تزامن الكلمات مش متاح</h2><p id="nosynctxt"></p><form method="dialog" class="two"><button value="go">أكمل</button><button value="retry">أعد المحاولة</button></form></dialog>
 <script src="https://accounts.google.com/gsi/client" async></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),view=$('c'),vg=view.getContext('2d',{alpha:false}),c=document.createElement('canvas'),g=c.getContext('2d');
-const KEYS=['title','sub','ayat','mark','size','font','wave','move','color','dim','fs','dust','retro','power','year','deco','brk','ty','ay','skip60','afx','apow','perf','times','sura','from','to','qari','sheikh','wsync','mode','showname','basm','chunk','anim','count'];
+const KEYS=['title','sub','ayat','mark','size','font','wave','move','color','dim','fs','dust','retro','power','year','deco','brk','ty','ay','skip60','afx','apow','ytpriv','ytkids','ytcat','yttags','ytfoot','txtskip','slots','startdate','perf','times','sura','from','to','qari','sheikh','wsync','mode','showname','basm','chunk','anim','count'];
 let sync=null,db=null,img=null,cur=null,buf=null,ac=null,an=null,busy=false,halt=null,file=null,url=null;
 const say=t=>$('msg').textContent=t;
 const ctx=()=>ac||(ac=new (window.AudioContext||window.webkitAudioContext)());
@@ -652,7 +672,7 @@ async function run(record){
         $('out').hidden=false;
         const m=sync&&sync.buf===buf&&sync.meta;
         $('yttitle').value=[$('title').value||m?.name,NAMES[m?.qari]||$('sub').value].filter(Boolean).join(' | ').slice(0,100)||'تلاوة قرآنية';
-        $('ytdesc').value=(m?`${m.name} (الآيات ${m.from}-${m.to})\n`:'')+'#قرآن #Shorts';
+        $('ytdesc').value=(m?`${m.name} (الآيات ${m.from}-${m.to})\n`:'')+$('ytfoot').value;
         $('ytlink').hidden=true;$('ytmsg').textContent='';
       }
     }
@@ -677,7 +697,7 @@ $('exp').onclick=async()=>{
   try{
     data.audio=buf?await toURL(wav(buf)):null;
     data.sync=sync&&sync.buf===buf?{...sync,buf:undefined}:null;
-    data.extra={};for(const k of ['list','done','open','gmodel','gmodels'])data.extra[k]=await get(k);
+    data.extra={};for(const k of ['list','done','open','gmodel','gmodels','ytid','txt'])data.extra[k]=await get(k);
   }catch{return say('مقدرتش أجهّز كل البيانات.')}
   if($('gkey').value&&confirm('تضمّن مفتاح Gemini في الملف؟ أي حد ياخد الملف هيقدر يستخدمه. موافق = تضمين، إلغاء = من غيره.'))data.extra.gkey=$('gkey').value;
   const f=new File([JSON.stringify(data)],'tilawa-settings.json',{type:'application/json'});
@@ -711,9 +731,9 @@ $('imp').onchange=async e=>{
         if(i===d.current&&item[1])await pick(item[0],item[1]);
       }catch{failed++}
     }
-    for(const k of ['list','done','open','gmodel','gmodels','gkey'])if(d.extra?.[k]!=null)await put(k,d.extra[k]);
+    for(const k of ['list','done','open','gmodel','gmodels','gkey','ytid','txt'])if(d.extra?.[k]!=null)await put(k,d.extra[k]);
     list=((await get('list'))||[]).filter(x=>NAMES[x.qari]);done=(await get('done'))||[];$('gkey').value=(await get('gkey'))||'';
-    models((await get('gmodels'))||[],await get('gmodel'));showList();modes();
+    models((await get('gmodels'))||[],await get('gmodel'));showList();modes();$('ytid').value=(await get('ytid'))||'';items=(await get('txt'))||[];
     const op=(await get('open'))||{};folds.forEach(x=>x.open=!!op[x.firstChild.textContent]);
     if(typeof d.audio==='string'&&d.audio.startsWith('data:audio/')){
       const blob=await (await fetch(d.audio)).blob();await put('audio',blob);
@@ -759,39 +779,159 @@ function wav(b){
   for(let i=0,o=44;i<b.length;i++)for(let k=0;k<ch;k++,o+=2)v.setInt16(o,Math.max(-1,Math.min(1,data[k][i]))*32767,true);
   return new Blob([v],{type:'audio/wav'});
 }
-const YT_ID='1000727959772-u4ibfidbc3g7c1pjfe39gnnjn8suct83.apps.googleusercontent.com';
-let ytToken=null,ytUntil=0;
-const ysay=t=>$('ytmsg').textContent=t;
-function ytAuth(){
-  if(ytToken&&Date.now()<ytUntil)return Promise.resolve(ytToken);
+let ytToken=null,ytUntil=0,items=[],names=[];
+const ysay=t=>$('ytmsg').textContent=t,tsay=t=>$('txtmsg').textContent=t,info=t=>$('ytinfo').textContent=t;
+function ytLogin(){
   return new Promise((ok,no)=>{
-    if(!window.google?.accounts)return no(new Error('خدمة دخول Google ماتحملتش، اتأكد من النت'));
-    google.accounts.oauth2.initTokenClient({client_id:YT_ID,scope:'https://www.googleapis.com/auth/youtube.upload',
-      callback:r=>{if(r.error)return no(new Error(r.error));ytToken=r.access_token;ytUntil=Date.now()+(r.expires_in-60)*1000;ok(ytToken)},
-      error_callback:e=>no(new Error(e.type==='popup_failed_to_open'?'المتصفح منع نافذة الدخول':'نافذة الدخول اتقفلت'))}).requestAccessToken();
+    const id=$('ytid').value.trim();
+    if(location.protocol!=='https:')return no(new Error('يوتيوب بيشتغل من رابط الموقع (https) بس'));
+    if(!id)return no(new Error('حط الـ Client ID في إدارة يوتيوب'));
+    if(!window.google?.accounts)return no(new Error('خدمة دخول Google ماتحملتش'));
+    google.accounts.oauth2.initTokenClient({client_id:id,scope:'https://www.googleapis.com/auth/youtube.force-ssl',
+      callback:r=>{if(r.error)return no(new Error(r.error));ytToken=r.access_token;ytUntil=Date.now()+(r.expires_in-120)*1000;ok(ytToken)},
+      error_callback:e=>no(new Error(e.type||'فشل الدخول'))}).requestAccessToken();
   });
+}
+const ytAuth=()=>ytToken&&Date.now()<ytUntil?Promise.resolve(ytToken):ytLogin();
+function relogin(){
+  const d=$('relog');d.showModal();
+  return new Promise((ok,no)=>{$('relogbtn').onclick=()=>{ytLogin().then(ok,no);d.close()};$('relogno').onclick=()=>{d.close();no(new Error('اتلغى الدخول'))};d.oncancel=()=>no(new Error('اتلغى الدخول'))});
+}
+async function api(method,path,body){
+  const token=await ytAuth();
+  const r=await fetch('https://www.googleapis.com/youtube/v3/'+path,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  if(r.status===204)return {};
+  const d=await r.json();if(!r.ok){if(r.status===401)ytToken=null;throw new Error(d.error?.message||'HTTP '+r.status)}return d;
+}
+async function ytUpload(video,title,description,publishAt,progress){
+  const token=await ytAuth(),clean=t=>t.replace(/[<>]/g,'');
+  const status={privacyStatus:publishAt?'private':$('ytpriv').value,selfDeclaredMadeForKids:$('ytkids').value==='1'};
+  if(publishAt)status.publishAt=publishAt;
+  const start=await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',{method:'POST',
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':video.type,'X-Upload-Content-Length':video.size},
+    body:JSON.stringify({snippet:{title:clean(title).slice(0,100)||'تلاوة قرآنية',description:clean(description),categoryId:$('ytcat').value,tags:$('yttags').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean)},status})});
+  if(!start.ok){if(start.status===401)ytToken=null;throw new Error((await start.json().catch(()=>({}))).error?.message||'HTTP '+start.status)}
+  const to=start.headers.get('Location');if(!to)throw new Error('يوتيوب مارجعش رابط الرفع');
+  const id=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('PUT',to);
+    x.upload.onprogress=e=>progress(`بيترفع ${Math.round(e.loaded/e.total*100)}%`);
+    x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}x.status<300&&d.id?ok(d.id):no(new Error(d.error?.message||'HTTP '+x.status))};
+    x.onerror=()=>no(new Error('الاتصال اتقطع. راجع YouTube Studio قبل إعادة الرفع.'));x.send(video)});
+  let note='';
+  if($('ytpl').value)try{await api('POST','playlistItems?part=snippet',{snippet:{playlistId:$('ytpl').value,resourceId:{kind:'youtube#video',videoId:id}}})}catch{note=' (ماتضافش لقائمة التشغيل)'}
+  return {id,note};
 }
 $('ytup').onclick=async()=>{
   if(!file)return ysay('صدّر الفيديو الأول.');
-  if(location.protocol!=='https:')return ysay('الرفع بيشتغل من رابط الموقع (https) بس، مش من ملف على الموبايل.');
-  const video=file,title=$('yttitle').value.trim().replace(/[<>]/g,'')||'تلاوة قرآنية';
   $('ytup').disabled=true;$('ytlink').hidden=true;
-  try{
-    ysay('سجّل دخول بحساب القناة…');const token=await ytAuth();
-    ysay('بجهّز الرفع…');
-    const start=await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',{method:'POST',
-      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':video.type,'X-Upload-Content-Length':video.size},
-      body:JSON.stringify({snippet:{title,description:$('ytdesc').value.replace(/[<>]/g,''),categoryId:'22'},status:{privacyStatus:$('ytpriv').value,selfDeclaredMadeForKids:$('ytkids').value==='1'}})});
-    if(!start.ok){if(start.status===401)ytToken=null;throw new Error((await start.json().catch(()=>({}))).error?.message||'HTTP '+start.status)}
-    const to=start.headers.get('Location');if(!to)throw new Error('يوتيوب مارجعش رابط الرفع');
-    const id=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('PUT',to);
-      x.upload.onprogress=e=>ysay(`بيترفع ${Math.round(e.loaded/e.total*100)}%`);
-      x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch{}x.status<300&&d.id?ok(d.id):no(new Error(d.error?.message||'HTTP '+x.status))};
-      x.onerror=()=>no(new Error('الاتصال اتقطع. راجع YouTube Studio قبل ما ترفع تاني.'));x.send(video)});
-    ysay('اترفع.');$('ytlink').href='https://youtu.be/'+id;$('ytlink').hidden=false;
-  }catch(e){ysay('الرفع فشل: '+e.message)}
-  finally{$('ytup').disabled=false}
+  try{const r=await ytUpload(file,$('yttitle').value,$('ytdesc').value,null,ysay);ysay('اترفع.'+r.note);$('ytlink').href='https://youtu.be/'+r.id;$('ytlink').hidden=false}
+  catch(e){ysay('الرفع فشل: '+e.message)}
+  $('ytup').disabled=false;
 };
+
+// management page
+$('openyt').onclick=()=>$('ytc').showModal();$('opentxt').onclick=()=>{$('txtc').showModal();cards()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('ytid').onchange=()=>{ytToken=null;put('ytid',$('ytid').value.trim())};
+$('ytpl').onchange=()=>put('ytpl',$('ytpl').value);
+async function playlists(){
+  const d=await api('GET','playlists?part=snippet&mine=true&maxResults=50'),saved=await get('ytpl');
+  $('ytpl').replaceChildren(new Option('بدون',''),...d.items.map(x=>new Option(x.snippet.title,x.id)));
+  if(d.items.some(x=>x.id===saved))$('ytpl').value=saved;
+}
+$('ytin').onclick=async()=>{
+  try{await ytAuth();const c2=(await api('GET','channels?part=snippet,statistics&mine=true')).items?.[0];
+    if(!c2)return info('الحساب ده ملوش قناة.');
+    info(`${c2.snippet.title} — ${c2.statistics.subscriberCount} مشترك، ${c2.statistics.videoCount} فيديو، ${c2.statistics.viewCount} مشاهدة`);await playlists();
+  }catch(e){info('فشل: '+e.message)}
+};
+$('plmake').onclick=async()=>{
+  const title=$('plname').value.trim();if(!title)return info('اكتب اسم القائمة.');
+  try{const d=await api('POST','playlists?part=snippet,status',{snippet:{title},status:{privacyStatus:'public'}});await put('ytpl',d.id);await playlists();info('القائمة اتعملت.')}catch(e){info('فشل: '+e.message)}
+};
+$('ytload').onclick=async()=>{
+  try{
+    const up=(await api('GET','channels?part=contentDetails&mine=true')).items[0].contentDetails.relatedPlaylists.uploads;
+    const ids=(await api('GET',`playlistItems?part=contentDetails&maxResults=25&playlistId=${up}`)).items.map(x=>x.contentDetails.videoId);
+    const vids=ids.length?(await api('GET',`videos?part=snippet,status,statistics&id=${ids}`)).items:[];
+    $('ytvids').replaceChildren(...vids.map(v=>{
+      const d=document.createElement('div');d.className='card';
+      const t=document.createElement('input'),desc=document.createElement('textarea'),pv=$('ytpriv').cloneNode(true),n=document.createElement('small');
+      pv.removeAttribute('id');t.value=v.snippet.title;desc.value=v.snippet.description;pv.value=v.status.privacyStatus;
+      n.textContent=`${v.statistics?.viewCount||0} مشاهدة`+(v.status.publishAt?` — مجدول ${new Date(v.status.publishAt).toLocaleString('ar-EG')}`:'');
+      const save=button('حفظ التعديل',async()=>{try{
+        const status={privacyStatus:pv.value,selfDeclaredMadeForKids:!!v.status.selfDeclaredMadeForKids};
+        if(pv.value==='private'&&v.status.publishAt)status.publishAt=v.status.publishAt;
+        await api('PUT','videos?part=snippet,status',{id:v.id,snippet:{title:t.value,description:desc.value,categoryId:v.snippet.categoryId,tags:v.snippet.tags},status});save.textContent='اتحفظ'}catch(e){info(e.message);alert(e.message)}});
+      const del=button('حذف من القناة',async()=>{if(!confirm('حذف الفيديو نهائيًا من قناتك؟'))return;try{await api('DELETE','videos?id='+v.id);d.remove()}catch(e){alert(e.message)}});
+      d.append(t,desc,pv,n,save,del);return d;
+    }));
+  }catch(e){info('فشل: '+e.message);alert(e.message)}
+};
+
+// txt list
+const saveItems=()=>put('txt',items);
+const surahName=n=>names[n-1]||'سورة رقم '+n;
+async function cards(){
+  if(!names.length)try{names=(await (await fetch('https://api.alquran.cloud/v1/surah')).json()).data.map(x=>x.name)}catch{}
+  $('cards').replaceChildren(...items.map(x=>{
+    const d=document.createElement('div');d.className='card';
+    const l=document.createElement('label'),k=document.createElement('input'),st=document.createElement('small');
+    k.type='checkbox';k.checked=x.sel;k.onchange=()=>{x.sel=k.checked;saveItems()};
+    l.append(k,`${surahName(x.surah)} — الآيات ${x.from} إلى ${x.to}`);st.textContent=x.state||'جاهز';
+    d.append(l,st);
+    if(x.id){const a2=document.createElement('a');a2.href='https://youtu.be/'+x.id;a2.target='_blank';a2.textContent=' افتح';d.append(a2)}
+    return d;
+  }));
+}
+$('txtfile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const nums=((await f.text()).replace(/[٠-٩]/g,c2=>c2.charCodeAt(0)-1632).match(/\d+/g)||[]).map(Number);
+  if(!nums.length||nums.length%3)return tsay(`الملف فيه ${nums.length} رقم، ولازم العدد يقبل القسمة على 3.`);
+  const list2=[];
+  for(let i=0;i<nums.length;i+=3){const [surah,from,to]=nums.slice(i,i+3);
+    if(surah<1||surah>114||from<1||to<from)return tsay(`المقطع رقم ${i/3+1} غلط: ${surah}، ${from}، ${to}`);
+    list2.push({surah,from,to,sel:true})}
+  items=list2;saveItems();cards();tsay(`${items.length} مقطع.`);
+};
+$('selall').onclick=()=>{const v=!items.every(x=>x.sel);items.forEach(x=>x.sel=v);saveItems();cards()};
+$('txtclear').onclick=()=>{if(confirm('مسح القائمة؟')){items=[];saveItems();cards()}};
+async function uploadItems(scheduled){
+  const chosen=items.filter(x=>x.sel&&!x.id);
+  if(!chosen.length)return tsay('حدد مقاطع لسه ماترفعتش.');
+  if(!img)return tsay('اختار صورة الخلفية الأول.');
+  if(!$('qari').value)return tsay('اختار قارئ من الشاشة الرئيسية.');
+  let times=[],day=null;
+  if(scheduled){
+    times=$('slots').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean).map(x=>x.padStart(5,'0')).sort();
+    if(!times.length||times.some(x=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(x)))return tsay('اكتب المواعيد كده: 09:00, 21:00');
+    const tm=new Date(Date.now()+864e5);
+    day=$('startdate').value?new Date($('startdate').value+'T00:00'):new Date(tm.getFullYear(),tm.getMonth(),tm.getDate());
+  }
+  let slot=0;
+  const nextDate=()=>{for(;;slot++){const d=new Date(day);d.setDate(d.getDate()+Math.floor(slot/times.length));const [h,m]=times[slot%times.length].split(':');d.setHours(+h,+m);if(d>Date.now()+9e5)return d}};
+  try{await ytAuth()}catch(e){return tsay(e.message)}
+  await ctx().resume();$('txtc').close();batching=true;abort=false;let done2=0;
+  for(const x of chosen){
+    if(abort)break;
+    const old=$('skip60').value;$('skip60').value=$('txtskip').value;
+    $('sura').value=x.surah;$('from').value=x.from;$('to').value=x.to;
+    $('stop').textContent='إيقاف';$('stop').hidden=false;view.scrollIntoView({block:'center'});
+    const ok=await getAyat();$('skip60').value=old;
+    if(!ok){x.state='اتساب: '+$('msg').textContent;saveItems();continue}
+    const video=abort?null:await run(true);if(!video)continue;
+    try{
+      if(!ytToken||Date.now()>=ytUntil)await relogin();
+      const when=scheduled?nextDate():null,m=sync.meta;
+      const r=await ytUpload(video,`${m.name} (${m.from}-${m.to}) | ${NAMES[m.qari]}`,`${m.name} (الآيات ${m.from}-${m.to})\n${$('ytfoot').value}`,when&&when.toISOString(),say);
+      x.id=r.id;x.state=(when?'مجدول '+when.toLocaleString('ar-EG'):'اترفع')+r.note;x.sel=false;done2++;if(when)slot++;
+    }catch(e){x.state='فشل الرفع: '+e.message;abort=true}
+    saveItems();
+  }
+  batching=false;$('stop').hidden=true;
+  $('txtc').showModal();cards();tsay(`اترفع ${done2} من ${chosen.length}.`);
+}
+$('upsched').onclick=()=>uploadItems(true);$('upnow').onclick=()=>uploadItems(false);
+
 const folds=[...$('form').querySelectorAll('section')].map(sec=>{
   const d=document.createElement('details'),m=document.createElement('summary'),h=sec.querySelector('h2');
   m.textContent=h.textContent;h.remove();d.append(m,...sec.childNodes);sec.append(d);return d;
@@ -808,6 +948,7 @@ const folds=[...$('form').querySelectorAll('section')].map(sec=>{
     const opened=await get('open')||{};
     folds.forEach(d=>{const k=d.firstChild.textContent;d.open=!!opened[k];d.ontoggle=()=>{opened[k]=d.open;put('open',opened)}});
     await library();modes();
+    $('ytid').value=await get('ytid')||'';items=await get('txt')||[];
     $('gkey').value=await get('gkey')||'';models(await get('gmodels')||[],await get('gmodel'));
     done=await get('done')||[];list=(await get('list')||[]).filter(x=>NAMES[x.qari]);showList();
     const a=await get('audio');if(a&&await setAudio(a)!==undefined){const sv=await get('sync');if(sv&&buf)sync={...sv,buf}}
