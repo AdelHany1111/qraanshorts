@@ -39,7 +39,7 @@ dialog::backdrop{background:#000b}
 </style>
 </head>
 <body>
-<h1>استوديو التلاوة <small>V1.2</small></h1>
+<h1>استوديو التلاوة <small>V1.3</small></h1>
 <canvas id="c"></canvas>
 <p id="msg" role="status">ضيف صورة وصوت.</p>
 <div class="two"><button id="prev">معاينة</button><button id="rec">تصدير الفيديو</button></div>
@@ -127,7 +127,7 @@ dialog::backdrop{background:#000b}
 <section><h2>الجدولة</h2><label>تاريخ البداية<input type="date" id="startdate"></label>
 <label>مواعيد النشر اليومية (بفاصلة، نظام 24 ساعة)<input id="slots" dir="ltr" value="18:00" placeholder="09:00, 21:00"></label></section>
 <div class="two"><button id="selall">تحديد الكل</button><button id="txtclear">مسح القائمة</button></div>
-<button id="upsched">جدولة المحدد</button><button id="upnow">رفع المحدد الآن</button><p id="txtmsg" role="status"></p><div id="cards"></div></dialog>
+<button id="durcheck">⏱ فحص مدة الفيديوهات</button><button id="upsched">جدولة المحدد</button><button id="upnow">رفع المحدد الآن</button><p id="txtmsg" role="status"></p><div id="cards"></div></dialog>
 <dialog id="relog"><h2>انتهت جلسة Google</h2><p>سجّل دخول تاني عشان الرفع يكمل.</p><button id="relogbtn">تسجيل الدخول</button><button id="relogno">إلغاء</button></dialog>
 <dialog id="nosync"><h2>تزامن الكلمات مش متاح</h2><p id="nosynctxt"></p><form method="dialog" class="two"><button value="go">أكمل</button><button value="retry">أعد المحاولة</button></form></dialog>
 <script src="https://accounts.google.com/gsi/client" async></script>
@@ -940,6 +940,47 @@ $('txtfile').onchange=async e=>{
 };
 $('selall').onclick=()=>{const v=!items.every(x=>x.sel);items.forEach(x=>x.sel=v);saveItems();cards()};
 $('txtclear').onclick=()=>{if(confirm('مسح القائمة؟')){items=[];saveItems();cards()}};
+// stops downloading as soon as a clip reaches a minute
+async function clipSeconds(x){
+  const q=x.qari||$('qari').value,mode=x.mode||$('mode').value;
+  const folder=mode!=='m'&&V[q]?.[mode]||q,ed=folder===q&&R.find(r=>r[0]===q)[2];
+  const list=(await surahText(x.surah)).ayahs.slice(x.from-1,x.to),pad=v=>String(v).padStart(3,'0');
+  if(!list.length)throw new Error('الآيات مش موجودة في السورة');
+  let total=0;
+  for(const a of list){
+    const file=pad(x.surah)+pad(a.numberInSurah)+'.mp3';
+    let res=null;
+    for(const u of [`https://everyayah.com/data/${folder}/${file}`,`https://mirrors.quranicaudio.com/everyayah/${folder}/${file}`,ed&&a.number&&`https://cdn.islamic.network/quran/audio/128/${ed}/${a.number}.mp3`]){
+      if(!u)continue;try{const r=await fetch(u);if(r.ok){res=r;break}}catch{}}
+    if(!res)throw new Error('الصوت ماتحمّلش');
+    total+=(await ctx().decodeAudioData(await res.arrayBuffer())).duration;
+    if(total>=60||stopCheck)break;
+  }
+  return total;
+}
+let stopCheck=false,checking=false;
+$('durcheck').onclick=async()=>{
+  const b=$('durcheck');
+  if(checking){stopCheck=true;return}
+  if(working)return;
+  const todo=items.filter(x=>!x.id);
+  if(!todo.length)return tsay('مفيش مقاطع للفحص.');
+  if(todo.some(x=>!(x.qari||$('qari').value)))return tsay('اختار قارئ للمقاطع أو من الشاشة الرئيسية.');
+  working=checking=true;stopCheck=false;b.textContent='إيقاف الفحص';
+  const long=new Set();let failed=0,done2=0;
+  for(const [i,x] of todo.entries()){
+    if(stopCheck)break;
+    tsay(`بفحص ${i+1} من ${todo.length}…`);
+    try{
+      const sec=await clipSeconds(x);
+      if(sec>=60)long.add(x);else if(stopCheck)break;else x.state=`المدة ${Math.round(sec*10)/10} ثانية`;
+      done2++;
+    }catch(e){failed++;x.state='ماتفحصش: '+e.message}
+  }
+  items=items.filter(x=>!long.has(x));saveItems();await cards();
+  working=checking=false;b.textContent='⏱ فحص مدة الفيديوهات';
+  tsay(`${stopCheck?'الفحص اتوقف. ':''}اتفحص ${done2}، واتحذف ${long.size} مدته دقيقة أو أكتر.`+(failed?` و${failed} ماتفحصوش وفضلوا في القائمة.`:''));
+};
 async function uploadItems(scheduled){
   const chosen=items.filter(x=>x.sel&&!x.id);
   if(!chosen.length)return tsay('حدد مقاطع لسه ماترفعتش.');
