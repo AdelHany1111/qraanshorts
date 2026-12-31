@@ -33,12 +33,13 @@ summary{font-weight:700;color:var(--gold);padding:4px 0}
 dialog{width:min(520px,94vw);max-height:92vh;overflow:auto;border:1px solid var(--gold);border-radius:18px;background:var(--card);color:var(--ink);padding:16px}
 dialog::backdrop{background:#000b}
 .card{border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px;background:var(--card)}
+.card img{width:44px;height:64px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-inline-end:8px}
 .card input[type=checkbox]{width:auto;margin-inline-end:8px}
 #cfg,.page{width:100vw;height:100%;max-width:none;max-height:none;border:0;border-radius:0;margin:0;background:var(--bg)}
 </style>
 </head>
 <body>
-<h1>استوديو التلاوة <small>V1.1</small></h1>
+<h1>استوديو التلاوة <small>V1.2</small></h1>
 <canvas id="c"></canvas>
 <p id="msg" role="status">ضيف صورة وصوت.</p>
 <div class="two"><button id="prev">معاينة</button><button id="rec">تصدير الفيديو</button></div>
@@ -120,7 +121,7 @@ dialog::backdrop{background:#000b}
 <label>قائمة جديدة<input id="plname"></label><button id="plmake">أنشئ القائمة</button></section>
 <section><h2>فيديوهات القناة</h2><button id="ytload">اعرض آخر 25 فيديو</button><div id="ytvids"></div></section></dialog>
 <dialog id="txtc" class="page"><button data-close>رجوع</button>
-<section><h2>قائمة من ملف TXT</h2><p>كل 3 أرقام: السورة، آية البداية، آية النهاية. القارئ ونوع التلاوة من الشاشة الرئيسية.</p>
+<section><h2>قائمة من ملف TXT</h2><p>كل 3 أرقام: السورة، آية البداية، آية النهاية. لكل مقطع تقدر تختار الخلفية والقارئ ونوع التلاوة وتعاينه لوحده. «الافتراضي» معناه اختيار الشاشة الرئيسية.</p>
 <input type="file" id="txtfile" accept=".txt,text/plain">
 <label>المقاطع اللي دقيقة أو أكتر<select id="txtskip"><option value="1">تجاهلها</option><option value="0">اعملها</option></select></label></section>
 <section><h2>الجدولة</h2><label>تاريخ البداية<input type="date" id="startdate"></label>
@@ -870,15 +871,59 @@ $('ytload').onclick=async()=>{
 
 // txt list
 const saveItems=()=>put('txt',items);
+const STYLES={m:'مرتل',j:'مجود',t:'معلّم'};
+let thumbs=[],working=false;
+function field(text,opts,value,change){
+  const l=document.createElement('label'),s=document.createElement('select');
+  s.append(...opts.map(([v,t])=>new Option(t,v)));s.value=value;
+  if(s.selectedIndex<0)s.selectedIndex=0;
+  s.onchange=()=>{change(s.value);saveItems();cards()};
+  l.append(text,s);return l;
+}
+// applies one clip's choices to the main controls, returns an undo function
+async function applyItem(x){
+  const old={qari:$('qari').value,mode:$('mode').value,sub:$('sub').value,img};
+  const undo=()=>{$('qari').value=old.qari;modes();$('mode').value=old.mode;$('sub').value=old.sub;img=old.img;draw(0)};
+  if(x.bg){const b=await tx('images','readonly',s=>s.get(x.bg));if(b)img=await load(b)}
+  if(x.qari){$('qari').value=x.qari;$('sub').value=NAMES[x.qari]}
+  if(x.mode)$('mode').value=x.mode;
+  modes();return undo;
+}
+async function previewItem(x){
+  if(working)return;
+  if(!x.bg&&!img)return tsay('اختار صورة خلفية للمقطع.');
+  if(!(x.qari||$('qari').value))return tsay('اختار قارئ للمقطع.');
+  working=true;abort=false;$('txtc').close();let undo;
+  try{
+    await ctx().resume();undo=await applyItem(x);
+    $('sura').value=x.surah;$('from').value=x.from;$('to').value=x.to;
+    view.scrollIntoView({block:'center'});
+    const ok=await getAyat();
+    if(ok&&!abort)await run(false);
+    const note=ok?'':$('msg').textContent;
+    $('txtc').showModal();tsay(note);
+  }catch(e){$('txtc').showModal();tsay('المعاينة فشلت: '+e.message)}
+  finally{undo&&undo();working=false}
+}
 const surahName=n=>names[n-1]||'سورة رقم '+n;
 async function cards(){
   if(!names.length)try{names=(await (await fetch('https://api.alquran.cloud/v1/surah')).json()).data.map(x=>x.name)}catch{}
+  const [keys,vals]=await allImages();
+  thumbs.forEach(u=>URL.revokeObjectURL(u));thumbs=vals.map(v=>URL.createObjectURL(v));
   $('cards').replaceChildren(...items.map(x=>{
     const d=document.createElement('div');d.className='card';
     const l=document.createElement('label'),k=document.createElement('input'),st=document.createElement('small');
     k.type='checkbox';k.checked=x.sel;k.onchange=()=>{x.sel=k.checked;saveItems()};
     l.append(k,`${surahName(x.surah)} — الآيات ${x.from} إلى ${x.to}`);st.textContent=x.state||'جاهز';
     d.append(l,st);
+    const at=keys.indexOf(x.bg),q=x.qari||$('qari').value;
+    const bg=field('الخلفية',[['','الافتراضي'],...keys.map((key,n)=>[String(key),'صورة '+(n+1)])],at<0?'':String(x.bg),v=>x.bg=v?keys.find(key=>String(key)===v):null);
+    if(at>=0){const pic=new Image();pic.src=thumbs[at];pic.alt='خلفية المقطع';bg.prepend(pic)}
+    const reader=field('القارئ',[['','الافتراضي'+(NAMES[$('qari').value]?' ('+NAMES[$('qari').value]+')':'')],...R.map(r=>[r[0],r[1]])],x.qari||'',v=>{x.qari=v;if(x.mode&&x.mode!=='m'&&!V[v||$('qari').value]?.[x.mode])x.mode=''});
+    const styles=Object.keys(STYLES).filter(m=>m==='m'||V[q]?.[m]);
+    const style=field('نوع التلاوة',[['','الافتراضي'],...styles.map(m=>[m,STYLES[m]])],x.mode||'',v=>x.mode=v);
+    const see=document.createElement('button');see.textContent='▶ معاينة المقطع';see.onclick=()=>previewItem(x);
+    d.append(bg,reader,style,see);
     if(x.id){const a2=document.createElement('a');a2.href='https://youtu.be/'+x.id;a2.target='_blank';a2.textContent=' افتح';d.append(a2)}
     return d;
   }));
@@ -898,8 +943,9 @@ $('txtclear').onclick=()=>{if(confirm('مسح القائمة؟')){items=[];saveI
 async function uploadItems(scheduled){
   const chosen=items.filter(x=>x.sel&&!x.id);
   if(!chosen.length)return tsay('حدد مقاطع لسه ماترفعتش.');
-  if(!img)return tsay('اختار صورة الخلفية الأول.');
-  if(!$('qari').value)return tsay('اختار قارئ من الشاشة الرئيسية.');
+  if(working)return;
+  if(!img&&chosen.some(x=>!x.bg))return tsay('اختار صورة الخلفية الأول.');
+  if(chosen.some(x=>!(x.qari||$('qari').value)))return tsay('اختار قارئ للمقاطع أو من الشاشة الرئيسية.');
   let times=[],day=null;
   if(scheduled){
     times=$('slots').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean).map(x=>x.padStart(5,'0')).sort();
@@ -916,9 +962,13 @@ async function uploadItems(scheduled){
     const old=$('skip60').value;$('skip60').value=$('txtskip').value;
     $('sura').value=x.surah;$('from').value=x.from;$('to').value=x.to;
     $('stop').textContent='إيقاف';$('stop').hidden=false;view.scrollIntoView({block:'center'});
-    const ok=await getAyat();$('skip60').value=old;
+    let undo,ok,video=null;
+    try{
+      undo=await applyItem(x);ok=await getAyat();
+      if(ok&&!abort)video=await run(true);
+    }finally{$('skip60').value=old;undo&&undo()}
     if(!ok){x.state='اتساب: '+$('msg').textContent;saveItems();continue}
-    const video=abort?null:await run(true);if(!video)continue;
+    if(!video)continue;
     try{
       if(!ytToken||Date.now()>=ytUntil)await relogin();
       const when=scheduled?nextDate():null,m=sync.meta;
